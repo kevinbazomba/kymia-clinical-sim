@@ -158,8 +158,13 @@ function AdminMessageBell() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={`Notifications${unread ? `, ${unread} non lues` : ""}`}>
-          <Bell className="h-4 w-4" />
+        <Button
+          variant="ghost"
+          size="icon"
+          className={`relative transition-colors ${unread > 0 ? "animate-pulse bg-amber-500/15 text-amber-500 hover:bg-amber-500/25 hover:text-amber-400 motion-reduce:animate-none" : ""}`}
+          aria-label={`Notifications${unread ? `, ${unread} non lues` : ""}`}
+        >
+          <Bell className={`h-4 w-4 ${unread > 0 ? "fill-amber-500/25" : ""}`} />
           {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white">{unread > 9 ? "9+" : unread}</span>}
         </Button>
       </PopoverTrigger>

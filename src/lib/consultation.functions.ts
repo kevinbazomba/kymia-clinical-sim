@@ -370,9 +370,9 @@ export const getConsultation = createServerFn({ method: "GET" })
     if (error || !row) throw new Error("Consultation introuvable");
     if (row.user_id !== context.userId) throw new Error("Accès refusé");
     if (row.status === "completed" && row.report) {
-      const previousScore = Number(row.score ?? (row.report as Report).score) || 0;
-      const storedReport = row.report as Report;
-      const correctedReport = enforceInterviewScoring({ ...storedReport }, countDoctorQuestions((row.messages as ChatMessage[]) ?? []));
+      const previousScore = Number(row.score ?? (row.report as unknown as Report).score) || 0;
+      const storedReport = row.report as unknown as Report;
+      const correctedReport = enforceInterviewScoring({ ...storedReport }, countDoctorQuestions((row.messages as unknown as ChatMessage[]) ?? []));
       if (JSON.stringify(correctedReport) !== JSON.stringify(storedReport)) {
         const { error: correctionError } = await context.supabase.from("consultations")
           .update({ report: correctedReport as never, score: correctedReport.score })
@@ -384,7 +384,7 @@ export const getConsultation = createServerFn({ method: "GET" })
           }).eq("id", context.userId);
         }
         if (!correctionError) {
-          row.report = correctedReport;
+          row.report = correctedReport as unknown as typeof row.report;
           row.score = correctedReport.score;
         }
       }
@@ -585,7 +585,7 @@ export const submitDiagnosis = createServerFn({ method: "POST" })
     // generate or count a second correction for the same consultation.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if ((row as any).status === "completed" && (row as any).report) {
-      return { report: (row as any).report as Report, cycle };
+      return { report: row.report as unknown as Report, cycle };
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const lang: AiLang = normalizeLang((row as any).language);
@@ -702,7 +702,7 @@ export const generateReferenceCourse = createServerFn({ method: "POST" })
     if (row.user_id !== context.userId) throw new Error("Accès refusé");
     if (row.status !== "completed" || !row.report) throw new Error("Correction indisponible");
 
-    const report = row.report as Report;
+    const report = row.report as unknown as Report;
     if (report.reference_course?.trim()) return { reference_course: report.reference_course };
     const cd = row.case_data as unknown as CaseData;
     const { text } = await generateText({

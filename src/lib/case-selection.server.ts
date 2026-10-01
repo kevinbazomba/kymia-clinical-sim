@@ -151,21 +151,34 @@ export async function planCase(opts: {
 
   // Lire l'historique une seule fois: il sert au plan, à l'anti-répétition
   // et aux contraintes du prompt de génération.
-  const historyPromise = supabase
-    .from("case_registry")
-    .select("consultation_id,replay_of,specialty,pathology_key,pathology_label,subspecialty,diagnosis,chief_complaint,age,sex,difficulty,presentation_angle,created_at,consultations(score)")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(60)
-    .then(({ data }: { data: PriorCase[] | null }) => data ?? [])
+  const historyPromise: Promise<PriorCase[]> = Promise.resolve()
+    .then(async () => {
+      const { data } = await supabase
+        .from("case_registry")
+        .select("consultation_id,replay_of,specialty,pathology_key,pathology_label,subspecialty,diagnosis,chief_complaint,age,sex,difficulty,presentation_angle,created_at,consultations(score)")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(60);
+      return (data ?? []) as PriorCase[];
+    })
     .catch(() => [] as PriorCase[]);
   // For ordinary specialties the usage query does not depend on user history,
   // so overlap it with the history read. Internal medicine needs its selected
   // subspecialty first and starts that query just below.
-  const earlyUsagePromise = specialty !== "medecine_interne" || opts.subspecialty
-    ? supabase.rpc("global_pathology_usage", { _specialty: specialty, _subspecialty: opts.subspecialty ?? null })
-        .then((result: { data: { pathology_key: string; uses: number }[] | null }) => result)
-        .catch(() => ({ data: [] as { pathology_key: string; uses: number }[] }))
+  type UsageRow = { pathology_key: string; uses: number };
+  type UsageResult = { data: UsageRow[] | null };
+  const getUsage = (selectedSubspecialty: string | null): Promise<UsageResult> =>
+    Promise.resolve()
+      .then(async () => {
+        const { data } = await supabase.rpc("global_pathology_usage", {
+          _specialty: specialty,
+          _subspecialty: selectedSubspecialty,
+        });
+        return { data: (data ?? []) as UsageRow[] };
+      })
+      .catch(() => ({ data: [] as UsageRow[] }));
+  const earlyUsagePromise: Promise<UsageResult> | null = specialty !== "medecine_interne" || opts.subspecialty
+    ? getUsage(opts.subspecialty ?? null)
     : null;
   const recent = await historyPromise;
 
@@ -176,10 +189,7 @@ export async function planCase(opts: {
       ? pickSubspecialty(recent.filter((c) => c.subspecialty))
       : null);
 
-  const globalUsageResult = earlyUsagePromise
-    ? await earlyUsagePromise
-    : await supabase.rpc("global_pathology_usage", { _specialty: specialty, _subspecialty: subspecialty })
-        .catch(() => ({ data: [] as { pathology_key: string; uses: number }[] }));
+  const globalUsageResult = await (earlyUsagePromise ?? getUsage(subspecialty));
   const scoreByConsultation = new Map(recent.flatMap((item) => {
     if (!item.consultation_id) return [];
     const linked = item.consultations;

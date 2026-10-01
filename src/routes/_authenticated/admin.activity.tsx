@@ -47,7 +47,10 @@ function AdminActivity() {
     queryFn: () => listFn({ data: { search: appliedSearch } }),
     refetchInterval: 30_000,
   });
-  const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
+  const users = useMemo(
+    () => (usersQuery.data ?? []).filter((user) => user.sub_status === "free"),
+    [usersQuery.data],
+  );
   const totals = useMemo(
     () =>
       users.reduce(
@@ -91,7 +94,7 @@ function AdminActivity() {
     <div className="space-y-5">
       <header>
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-          Suivi des comptes actifs et gratuits
+          Suivi des accès gratuits accordés par l’administration
         </p>
         <h1 className="mt-1 font-serif text-3xl text-white">Activité des utilisateurs</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-400">
@@ -102,7 +105,7 @@ function AdminActivity() {
 
       <section className="grid gap-3 sm:grid-cols-3">
         <SummaryCard
-          title="Comptes actifs / gratuits"
+          title="Accès gratuits actifs"
           value={users.length}
           icon={<Users className="h-4 w-4 text-primary" />}
         />
@@ -172,7 +175,7 @@ function AdminActivity() {
             {!usersQuery.isLoading && users.length === 0 && (
               <tr>
                 <td colSpan={8} className="py-12 text-center text-slate-400">
-                  Aucun compte avec un abonnement actif ou gratuit.
+                  Aucun utilisateur ne dispose actuellement d’un accès gratuit actif accordé par l’administration.
                 </td>
               </tr>
             )}
