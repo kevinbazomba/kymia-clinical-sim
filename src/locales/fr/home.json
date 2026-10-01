@@ -41,14 +41,13 @@
   },
   "guide": {
     "title": "Mode d'emploi",
-    "subtitle": "Prenez Kymia en main en 6 étapes simples.",
+    "subtitle": "Prenez Kymia en main en 5 étapes simples.",
     "steps": [
       { "title": "Lancer une consultation", "desc": "Cliquez sur « Lancer une consultation », choisissez une spécialité — Kymia Motcho génère un patient unique." },
       { "title": "Interroger & examiner", "desc": "Dialoguez librement avec le patient, prescrivez examen physique, biologie et imagerie selon vos hypothèses." },
       { "title": "Pause & reprise", "desc": "Cliquez sur « Pause » à tout moment : votre cas est sauvegardé et se reprend à l'identique depuis l'historique." },
       { "title": "Poser le diagnostic", "desc": "Remplissez la fiche : diagnostic principal, différentiels, arguments, conduite à tenir." },
-      { "title": "Correction & historique", "desc": "Consultez le rapport détaillé (score, cours de référence, PDF téléchargeable) depuis l'onglet Historique." },
-      { "title": "Participer au Jury", "desc": "Chaque semaine (Ven 00:00 → Dim 23:59 Kinshasa), affrontez tous les cliniciens sur le même cas — badge 🥇 Kymia Gold à la clé." }
+      { "title": "Correction & historique", "desc": "Consultez le rapport détaillé (score, cours de référence, PDF téléchargeable) depuis l'onglet Historique." }
     ]
   },
   "rules": {

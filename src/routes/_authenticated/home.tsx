@@ -2,12 +2,10 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getDashboard, getLeaderboard } from "@/lib/consultation.functions";
-import { getLastJuryWinner } from "@/lib/jury.functions";
 import { SPECIALTIES } from "@/lib/specialties";
 import { Button } from "@/components/ui/button";
-import { Activity, Trophy, Target, Brain, Sparkles, PlayCircle, Gavel, MessageCircle, Crown, Stethoscope, MessagesSquare, PauseCircle, ClipboardCheck, History, Gavel as JuryIcon, ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react";
+import { Activity, Trophy, Target, Brain, Sparkles, PlayCircle, MessageCircle, Crown, Stethoscope, MessagesSquare, PauseCircle, ClipboardCheck, History, ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react";
 import { useI18n, makeT, getStoredLang } from "@/lib/i18n";
-import { LanguageHomeBanner } from "@/components/LanguageSwitch";
 import { useEffect, useState } from "react";
 import frHome from "@/locales/fr/home.json";
 import enHome from "@/locales/en/home.json";
@@ -29,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/home")({
   component: HomePage,
 });
 
-const STEP_ICONS = [Stethoscope, MessagesSquare, PauseCircle, ClipboardCheck, History, JuryIcon];
+const STEP_ICONS = [Stethoscope, MessagesSquare, PauseCircle, ClipboardCheck, History];
 
 /** Renders text with **bold** markers as <strong>. */
 function Bold({ text }: { text: string }) {
@@ -45,13 +43,10 @@ function HomePage() {
   const { t, lang } = useI18n();
   const dash = useServerFn(getDashboard);
   const lb = useServerFn(getLeaderboard);
-  const winnerFn = useServerFn(getLastJuryWinner);
   const navigate = useNavigate();
   const { data } = useSuspenseQuery(dashboardQuery(dash));
   const { data: leaderboard } = useQuery({ queryKey: ["leaderboard"], queryFn: () => lb() });
-  const { data: winner } = useQuery({ queryKey: ["jury-winner"], queryFn: () => winnerFn() });
   const steps = GUIDE_STEPS[lang];
-  const dateLocale = lang === "en" ? "en-US" : "fr-FR";
   const subscription = data.subscription;
   const [newsSlide, setNewsSlide] = useState(0);
   const news = [
@@ -67,7 +62,6 @@ function HomePage() {
 
   return (
     <div className="space-y-8">
-      <LanguageHomeBanner />
       <section aria-label="Nouveautés de la plateforme" className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-primary/10 via-card to-amber-500/10 p-6 shadow-[var(--shadow-card)] md:p-8">
         <div className="flex min-h-44 flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div className="max-w-3xl">
@@ -104,33 +98,6 @@ function HomePage() {
           </div>
         </section>
       )}
-      {winner && (
-        <section className="relative overflow-hidden rounded-3xl border-2 border-gold/40 bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-50 p-5 shadow-[var(--shadow-card)] dark:from-amber-950/30 dark:via-yellow-950/20 dark:to-amber-950/30">
-          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="grid h-12 w-12 place-items-center rounded-full bg-gold text-gold-foreground shadow-lg">
-                <Crown className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-amber-700 dark:text-amber-300">{t("home.winnerBanner.eyebrow")}</p>
-                <p className="mt-0.5 font-serif text-xl text-foreground">
-                  {winner.display_name}
-                  {winner.country ? <span className="ml-2 text-sm text-muted-foreground">· {winner.country}</span> : null}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {winner.specialty ? t("home.winnerBanner.specialtyPrefix", { specialty: winner.specialty }) : ""}
-                  {new Date(winner.scheduled_at).toLocaleDateString(dateLocale, { day: "2-digit", month: "long", year: "numeric" })}
-                </p>
-              </div>
-            </div>
-            <Button variant="outline" size="sm" onClick={() => navigate({ to: "/jury" })}>
-              <Gavel className="mr-2 h-4 w-4" />
-              {t("home.winnerBanner.nextJury")}
-            </Button>
-          </div>
-        </section>
-      )}
-
       {/* Hero */}
       <section className="relative overflow-hidden rounded-3xl border bg-card p-8 shadow-[var(--shadow-card)] md:p-12">
         <div className="absolute inset-0 -z-10 bg-[image:var(--gradient-hero)] opacity-60" />

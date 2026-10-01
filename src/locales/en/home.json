@@ -41,14 +41,13 @@
   },
   "guide": {
     "title": "How it works",
-    "subtitle": "Get started with Kymia in 6 simple steps.",
+    "subtitle": "Get started with Kymia in 5 simple steps.",
     "steps": [
       { "title": "Start a consultation", "desc": "Click \"Start a consultation\", choose a specialty — Kymia Motcho generates a unique patient." },
       { "title": "Ask & examine", "desc": "Talk freely with the patient, request physical exam, labs and imaging based on your hypotheses." },
       { "title": "Pause & resume", "desc": "Click \"Pause\" at any time: your case is saved and resumes exactly as-is from your history." },
       { "title": "Make your diagnosis", "desc": "Fill in the form: main diagnosis, differentials, arguments, management plan." },
-      { "title": "Feedback & history", "desc": "Review the detailed report (score, reference course, downloadable PDF) from the History tab." },
-      { "title": "Join the Jury", "desc": "Every week (Fri 00:00 → Sun 23:59 Kinshasa time), face all clinicians on the same case — the 🥇 Kymia Gold badge is at stake." }
+      { "title": "Feedback & history", "desc": "Review the detailed report (score, reference course, downloadable PDF) from the History tab." }
     ]
   },
   "rules": {

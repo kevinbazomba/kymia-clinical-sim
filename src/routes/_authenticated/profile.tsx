@@ -2,12 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getDashboard, updateProfile } from "@/lib/consultation.functions";
-import { getMyJuryWins } from "@/lib/jury.functions";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Crown, Loader2, Moon, Palette, Sun, Trophy, MessageCircle, Gift } from "lucide-react";
+import { Crown, Loader2, Moon, Palette, Sun, MessageCircle, Gift } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { useI18n, makeT, getStoredLang } from "@/lib/i18n";
@@ -25,9 +24,7 @@ function ProfilePage() {
   const dashFn = useServerFn(getDashboard);
   const updFn = useServerFn(updateProfile);
   const qc = useQueryClient();
-  const winsFn = useServerFn(getMyJuryWins);
   const { data } = useQuery({ queryKey: ["dashboard"], queryFn: () => dashFn() });
-  const { data: wins } = useQuery({ queryKey: ["my-jury-wins"], queryFn: () => winsFn() });
 
   const [form, setForm] = useState({ display_name: "", level: "student", country: "" });
   useEffect(() => {
@@ -125,33 +122,12 @@ function ProfilePage() {
         </div>
       </section>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-2">
         <Stat label={t("profile.stats.consultations")} value={data?.total ?? 0} />
         <Stat label={t("profile.stats.totalScore")} value={data?.profile?.total_score ?? 0} />
-        <Stat label={t("profile.stats.kymiaGold")} value={wins?.kymia_gold_count ?? 0} />
       </div>
 
       <SubscriptionCard subscription={data?.subscription} locale={dateLocale} />
-
-      <section className="rounded-2xl border bg-card p-6 shadow-[var(--shadow-card)]">
-        <h2 className="flex items-center gap-2 font-serif text-2xl">
-          <Trophy className="h-5 w-5 text-gold" /> {t("profile.goldHistory.title")}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("profile.goldHistory.description")}
-        </p>
-        <ul className="mt-4 divide-y">
-          {(wins?.wins ?? []).map((w) => (
-            <li key={w.session_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <span>🥇 <strong>{w.week_label}</strong> — {w.specialty ?? t("profile.goldHistory.specialtyFallback")}</span>
-              <span className="text-xs text-muted-foreground">{new Date(w.won_at).toLocaleDateString(dateLocale)}</span>
-            </li>
-          ))}
-          {(!wins?.wins || wins.wins.length === 0) && (
-            <li className="py-6 text-center text-sm text-muted-foreground">{t("profile.goldHistory.empty")}</li>
-          )}
-        </ul>
-      </section>
 
       <LanguageSettings />
     </div>

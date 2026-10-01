@@ -6,11 +6,13 @@ import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Activity, Loader2, Eye, EyeOff, CheckCircle2, ArrowRight, ArrowLeft, User, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { Activity, Loader2, Eye, EyeOff, CheckCircle2, ArrowRight, ArrowLeft, User, Mail, ShieldCheck, Sparkles, ChevronsUpDown, Check } from "lucide-react";
 import { toast } from "sonner";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { useI18n, makeT, getStoredLang, type TFunction } from "@/lib/i18n";
-import { COUNTRIES, searchCountries } from "@/lib/countries";
+import { COUNTRIES } from "@/lib/countries";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
 const authSearch = z.object({
   mode: z.enum(["signin", "signup", "reset"]).catch("signin"),
@@ -337,10 +339,10 @@ function SignupWizard({ onDone, onSwitchSignin }: { onDone: () => void; onSwitch
   const [lastName, setLastName] = useState("");
   const [profession, setProfession] = useState(PROFESSIONS[0]);
   const [country, setCountry] = useState(COUNTRY_CODES[0].label);
-  const [countryQuery, setCountryQuery] = useState("");
-  const filteredCountries = useMemo(() => searchCountries(countryQuery), [countryQuery]);
+  const [countryPickerOpen, setCountryPickerOpen] = useState(false);
+  const [phonePickerOpen, setPhonePickerOpen] = useState(false);
   const [email, setEmail] = useState("");
-  const [dialCode, setDialCode] = useState(COUNTRY_CODES[0].code);
+  const [phoneCountry, setPhoneCountry] = useState(COUNTRY_CODES[0]);
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -351,7 +353,7 @@ function SignupWizard({ onDone, onSwitchSignin }: { onDone: () => void; onSwitch
   // Auto-select dial code from country
   useEffect(() => {
     const found = COUNTRY_CODES.find((c) => c.label === country);
-    if (found) setDialCode(found.code);
+    if (found) setPhoneCountry(found);
   }, [country]);
 
   const strength = useMemo(() => passwordStrength(password, t), [password, t]);
@@ -364,7 +366,7 @@ function SignupWizard({ onDone, onSwitchSignin }: { onDone: () => void; onSwitch
     setLoading(true);
     try {
       const displayName = `${firstName.trim()} ${lastName.trim()}`.trim();
-      const whatsapp = `${dialCode} ${phone.trim()}`;
+      const whatsapp = `${phoneCountry.code} ${phone.trim()}`;
       const { data: signUp, error } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
@@ -481,15 +483,29 @@ function SignupWizard({ onDone, onSwitchSignin }: { onDone: () => void; onSwitch
           </div>
           <div>
             <Label htmlFor="ctry">{t("auth.signup.step2.country")}</Label>
-            <Input
-              value={countryQuery}
-              onChange={(e) => setCountryQuery(e.target.value)}
-              placeholder={t("auth.signup.step2.countrySearch")}
-              className="mt-1"
-            />
-            <select id="ctry" value={country} onChange={(e) => setCountry(e.target.value)} className="mt-2 h-10 w-full rounded-md border border-input bg-background px-2 text-sm">
-              {filteredCountries.map((c) => <option key={c.label} value={c.label}>{c.flag} {c.label}</option>)}
-            </select>
+            <Popover open={countryPickerOpen} onOpenChange={setCountryPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button id="ctry" type="button" variant="outline" role="combobox" aria-expanded={countryPickerOpen} className="mt-1 h-11 w-full justify-between font-normal">
+                  <span className="truncate">{COUNTRY_CODES.find((c) => c.label === country)?.flag} {country}</span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-[--radix-popover-trigger-width] p-0">
+                <Command>
+                  <CommandInput placeholder={t("auth.signup.step2.countrySearch")} />
+                  <CommandList>
+                    <CommandEmpty>Aucun pays trouvé.</CommandEmpty>
+                    {COUNTRIES.map((c) => (
+                      <CommandItem key={c.label} value={`${c.label} ${c.en} ${c.code}`} onSelect={() => { setCountry(c.label); setCountryPickerOpen(false); }}>
+                        <Check className={`h-4 w-4 ${country === c.label ? "opacity-100" : "opacity-0"}`} />
+                        <span>{c.flag} {c.label}</span>
+                        <span className="ml-auto text-xs text-muted-foreground">{c.code}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
           <StepNav onBack={() => setStep(1)} onNext={() => setStep(3)} canNext={!!canStep2} />
         </div>
@@ -505,11 +521,27 @@ function SignupWizard({ onDone, onSwitchSignin }: { onDone: () => void; onSwitch
           <div>
             <Label htmlFor="wa">{t("auth.signup.step3.whatsapp")}</Label>
             <div className="mt-1 flex gap-2">
-              <select value={dialCode} onChange={(e) => setDialCode(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm" aria-label={t("auth.signup.step3.dialCodeLabel")}>
-                {COUNTRY_CODES.map((c) => (
-                  <option key={c.label} value={c.code}>{c.flag} {c.code}</option>
-                ))}
-              </select>
+              <Popover open={phonePickerOpen} onOpenChange={setPhonePickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button type="button" variant="outline" role="combobox" aria-label={t("auth.signup.step3.dialCodeLabel")} aria-expanded={phonePickerOpen} className="h-10 min-w-[118px] justify-between px-2 font-normal">
+                    <span>{phoneCountry.flag} {phoneCountry.code}</span><ChevronsUpDown className="ml-2 h-3.5 w-3.5 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-72 p-0">
+                  <Command>
+                    <CommandInput placeholder={t("auth.signup.step2.countrySearch")} />
+                    <CommandList>
+                      <CommandEmpty>Aucun pays trouvé.</CommandEmpty>
+                      {COUNTRIES.map((c) => (
+                        <CommandItem key={c.label} value={`${c.label} ${c.en} ${c.code}`} onSelect={() => { setPhoneCountry(c); setPhonePickerOpen(false); }}>
+                          <Check className={`h-4 w-4 ${phoneCountry.label === c.label ? "opacity-100" : "opacity-0"}`} />
+                          <span>{c.flag} {c.label}</span><span className="ml-auto text-xs text-muted-foreground">{c.code}</span>
+                        </CommandItem>
+                      ))}
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
               <Input id="wa" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d\s]/g, ""))} placeholder={t("auth.signup.step3.phonePlaceholder")} />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{t("auth.signup.step3.dialCodeHint")}</p>
@@ -559,7 +591,7 @@ function SignupWizard({ onDone, onSwitchSignin }: { onDone: () => void; onSwitch
             <SummaryRow label={t("auth.signup.step5.profession")} value={profession} empty={t("auth.signup.step5.empty")} />
             <SummaryRow label={t("auth.signup.step5.country")} value={country} empty={t("auth.signup.step5.empty")} />
             <SummaryRow label={t("auth.signup.step5.email")} value={email} empty={t("auth.signup.step5.empty")} />
-            <SummaryRow label={t("auth.signup.step5.whatsapp")} value={`${dialCode} ${phone}`} empty={t("auth.signup.step5.empty")} />
+            <SummaryRow label={t("auth.signup.step5.whatsapp")} value={`${phoneCountry.code} ${phone}`} empty={t("auth.signup.step5.empty")} />
           </dl>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setStep(4)} className="flex-1" disabled={loading}>
