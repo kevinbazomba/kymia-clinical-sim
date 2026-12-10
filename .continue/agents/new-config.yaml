@@ -1,0 +1,48 @@
+name: Orvyx Configuration
+version: 1.0.0
+schema: v1
+
+models:
+
+# Modèle Orvyx
+
+* name: Orvyx AI
+  provider: openai
+  model: orvyx/gemma-3-12b-it
+  apiBase: https://app.orvyx-ai.com/v1
+  apiKey: oryx_laef47b28702b8f75_14ecab4dc2e5e960f771305505a582ae
+  roles:
+
+  * chat
+  * edit
+  * apply
+
+# Modèle Ollama local
+
+* name: qwen2.5-coder 7b
+  provider: ollama
+  model: qwen2.5-coder:7b
+  roles:
+
+  * apply
+  * autocomplete
+  * chat
+  * edit
+
+# Modèle Anthropic
+
+* name: Claude 4 Sonnet
+  provider: anthropic
+  model: claude-sonnet-4-20250514
+  apiKey: ${{ secrets.ANTHROPIC_API_KEY }}
+  roles:
+
+  * chat
+  * edit
+  * apply
+    defaultCompletionOptions:
+    contextLength: 200000
+    maxTokens: 64000
+    capabilities:
+  * tool_use
+  * image_input
