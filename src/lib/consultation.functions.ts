@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { generateText, Output } from "ai";
+import { generateText, NoObjectGeneratedError, Output } from "ai";
 import { createLovableAiGatewayProvider, getDefaultAiModel } from "@/lib/ai-gateway.server";
 import { SPECIALTIES, EXAM_CATEGORIES } from "@/lib/specialties";
 import { getSubspecialty } from "@/lib/subspecialties";
@@ -70,18 +70,18 @@ const caseOutputSchema = z.object({
     age: z.number().int(),
     sex: z.enum(["M", "F"]),
     name: z.string(),
-    profession: z.string().optional(),
+    profession: z.string().nullable().optional(),
   }),
   chief_complaint: z.string(),
   hidden_diagnosis: z.string(),
   hidden_pathophysiology: z.string(),
-  key_history: z.array(z.string()).max(8),
-  key_findings: z.array(z.string()).max(8),
-  expected_exams: z.array(z.string()).max(8),
-  red_herrings: z.array(z.string()).max(6),
+  key_history: z.array(z.string()),
+  key_findings: z.array(z.string()),
+  expected_exams: z.array(z.string()),
+  red_herrings: z.array(z.string()),
   difficulty: z.string(),
   opening_line: z.string(),
-  subspecialty: z.string().optional(),
+  subspecialty: z.string().nullable().optional(),
 });
 
 // AI-generated and legacy JSON can contain a single string instead of an
@@ -233,18 +233,36 @@ Réponds STRICTEMENT en JSON valide selon ce schéma :
 }${langDirective(lang)}`;
 
     async function generateCase(extra: string): Promise<CaseData> {
-      const { output } = await generateText({
-        model,
-        prompt: buildPrompt(extra),
-        output: Output.object({ schema: caseOutputSchema, name: "clinical_case" }),
-        temperature: 0.7,
-        maxOutputTokens: 800,
-      });
-      if (!output) throw new Error("Le modèle n'a pas généré de cas clinique.");
-      return normalizeCaseData(output as CaseData);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const { output } = await generateText({
+            model,
+            prompt: buildPrompt(extra) + "\nUtilise des listes de 8 éléments maximum (6 pour red_herrings). Reste concis et termine entièrement le JSON."
+              + (attempt ? "\nLa réponse précédente était invalide. Vérifie tous les champs et leurs types : age entier, sex M ou F, listes de chaînes de caractères." : ""),
+            output: Output.object({ schema: caseOutputSchema, name: "clinical_case" }),
+            temperature: attempt ? 0.3 : 0.7,
+            maxOutputTokens: attempt ? 6000 : 4000,
+          });
+          if (output) return normalizeCaseData(output as CaseData);
+        } catch (error) {
+          if (!NoObjectGeneratedError.isInstance(error)) throw error;
+          // Recover valid JSON with legacy string lists without another AI call.
+          try {
+            const candidate = normalizeCaseData(extractJson<CaseData>(error.text ?? ""));
+            const parsed = caseOutputSchema.safeParse(candidate);
+            if (parsed.success) return normalizeCaseData(parsed.data as CaseData);
+          } catch {
+            // Truncated or otherwise invalid JSON needs a fresh generation.
+          }
+          console.warn("Clinical case output validation failed", { attempt: attempt + 1, finishReason: error.finishReason });
+        }
+      }
+      throw new Error(lang === "en"
+        ? "The clinical case could not be generated. Please try again."
+        : "Le cas clinique n'a pas pu être généré. Veuillez réessayer.");
     }
 
-    // Une seule génération: le plan évite déjà les pathologies vues récemment.
+    // The same plan is kept when retrying an invalid AI response.
     const caseData = await generateCase("");
     caseData.subspecialty = subSpecLabel ?? caseData.subspecialty;
 
