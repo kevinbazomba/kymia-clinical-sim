@@ -215,7 +215,7 @@ ${plan.avoid.length ? plan.avoid.map((a: string) => `- ${a}`).join("\n") : "- (a
 ${plan.nearMiss ? "\nCe cas est volontairement proche sémiologiquement du précédent MAIS d'une autre pathologie : le motif peut ressembler, le diagnostic doit être clairement différent (objectif : entraîner au diagnostic différentiel)." : ""}
 ${extraConstraint}
 
-Génère UN cas clinique réaliste, cohérent et original : histoire de la maladie détaillée, facteurs de risque, antécédents, signes cliniques, gravité, évolution, examens et différentiels propres à CE patient. Le patient ouvre par UNE SEULE PHRASE naturelle (motif, sans jamais nommer le diagnostic).
+Génère UN cas clinique réaliste, cohérent et original sous forme de notes cliniques concises : chronologie de la maladie, facteurs de risque, antécédents, signes cliniques, gravité, évolution, examens et différentiels pertinents pour CE patient. Conserve les éléments discriminants et les signes de gravité, sans répétitions ni longs paragraphes. Le patient ouvre par UNE SEULE PHRASE naturelle (motif, sans jamais nommer le diagnostic).
 
 Réponds STRICTEMENT en JSON valide selon ce schéma :
 {
@@ -237,11 +237,11 @@ Réponds STRICTEMENT en JSON valide selon ce schéma :
         try {
           const { output } = await generateText({
             model,
-            prompt: buildPrompt(extra) + "\nUtilise des listes de 8 éléments maximum (6 pour red_herrings). Reste concis et termine entièrement le JSON."
+            prompt: buildPrompt(extra) + "\nVise 700 à 1000 tokens pour le JSON complet. Utilise 3 à 6 éléments courts par liste clinique, et 0 à 3 pour red_herrings. La physiopathologie tient en 2 phrases. Évite les répétitions entre champs et termine entièrement le JSON."
               + (attempt ? "\nLa réponse précédente était invalide. Vérifie tous les champs et leurs types : age entier, sex M ou F, listes de chaînes de caractères." : ""),
             output: Output.object({ schema: caseOutputSchema, name: "clinical_case" }),
             temperature: attempt ? 0.3 : 0.7,
-            maxOutputTokens: attempt ? 6000 : 4000,
+            maxOutputTokens: attempt ? 2800 : 1800,
           });
           if (output) return normalizeCaseData(output as CaseData);
         } catch (error) {
