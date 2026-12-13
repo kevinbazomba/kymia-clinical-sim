@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { generateText, NoObjectGeneratedError, Output } from "ai";
+import { generateText } from "ai";
 import { createLovableAiGatewayProvider, getDefaultAiModel } from "@/lib/ai-gateway.server";
 import { SPECIALTIES, EXAM_CATEGORIES } from "@/lib/specialties";
 import { getSubspecialty } from "@/lib/subspecialties";
@@ -233,33 +233,29 @@ Réponds STRICTEMENT en JSON valide selon ce schéma :
 }${langDirective(lang)}`;
 
     async function generateCase(extra: string): Promise<CaseData> {
+      let lastFailure: unknown;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const { output } = await generateText({
+          const { text } = await generateText({
             model,
             prompt: buildPrompt(extra) + "\nVise 700 à 1000 tokens pour le JSON complet. Utilise 3 à 6 éléments courts par liste clinique, et 0 à 3 pour red_herrings. La physiopathologie tient en 2 phrases. Évite les répétitions entre champs et termine entièrement le JSON."
               + (attempt ? "\nLa réponse précédente était invalide. Vérifie tous les champs et leurs types : age entier, sex M ou F, listes de chaînes de caractères." : ""),
-            output: Output.object({ schema: caseOutputSchema, name: "clinical_case" }),
             temperature: attempt ? 0.3 : 0.7,
-            maxOutputTokens: attempt ? 2800 : 1800,
+            maxOutputTokens: attempt ? 2800 : 2200,
           });
-          if (output) return normalizeCaseData(output as CaseData);
+          const candidate = normalizeCaseData(extractJson<CaseData>(text));
+          const parsed = caseOutputSchema.safeParse(candidate);
+          if (parsed.success) return normalizeCaseData(parsed.data as CaseData);
+          lastFailure = new Error(`Invalid clinical case JSON: ${parsed.error.issues.map((issue) => issue.path.join(".")).join(", ")}`);
         } catch (error) {
-          if (!NoObjectGeneratedError.isInstance(error)) throw error;
-          // Recover valid JSON with legacy string lists without another AI call.
-          try {
-            const candidate = normalizeCaseData(extractJson<CaseData>(error.text ?? ""));
-            const parsed = caseOutputSchema.safeParse(candidate);
-            if (parsed.success) return normalizeCaseData(parsed.data as CaseData);
-          } catch {
-            // Truncated or otherwise invalid JSON needs a fresh generation.
-          }
-          console.warn("Clinical case output validation failed", { attempt: attempt + 1, finishReason: error.finishReason });
+          lastFailure = error;
+          console.error("Clinical case generation attempt failed", { attempt: attempt + 1, error });
         }
       }
+      const detail = lastFailure instanceof Error ? lastFailure.message : String(lastFailure ?? "Unknown error");
       throw new Error(lang === "en"
-        ? "The clinical case could not be generated. Please try again."
-        : "Le cas clinique n'a pas pu être généré. Veuillez réessayer.");
+        ? `Clinical case generation failed after two attempts: ${detail}`
+        : `Échec de génération du cas après deux tentatives : ${detail}`);
     }
 
     // The same plan is kept when retrying an invalid AI response.
