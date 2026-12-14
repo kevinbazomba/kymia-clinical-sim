@@ -59,6 +59,38 @@
     "pause": "Pause",
     "paused": "Paused",
     "diagnoseButton": "Make a diagnosis",
+    "clinicalNote": {
+      "openButton": "Write consultation note",
+      "stepNote": "1. Patient record",
+      "stepDiagnosis": "2. Diagnosis",
+      "title": "Clinical consultation note",
+      "description": "Write your record from the information you gathered. Complete every section before continuing.",
+      "diagnosisDescription": "Use your completed record to state a diagnosis and propose a management plan.",
+      "requiredHint": "Required section. If information is unavailable, write “not assessed” or “not reported”.",
+      "allComplete": "Record complete. You can continue to the diagnosis.",
+      "remaining": "{count} section(s) still need information",
+      "continueToDiagnosis": "Save and continue",
+      "backToNote": "Edit patient record",
+      "noteValidated": "Record saved",
+      "fields": {
+        "chiefComplaint": "Chief complaint",
+        "history": "History of present illness",
+        "historyAndTreatments": "Medical history and treatments",
+        "additionalHistory": "Additional history",
+        "physicalExam": "Physical examination",
+        "results": "Investigation results",
+        "synthesis": "Clinical synthesis"
+      },
+      "placeholders": {
+        "chiefComplaint": "E.g. abdominal pain for 24 hours…",
+        "history": "Onset, progression, location, severity, aggravating or relieving factors, associated symptoms…",
+        "historyAndTreatments": "Medical and surgical history, allergies, current treatments…",
+        "additionalHistory": "Lifestyle, family or social context, other relevant symptoms…",
+        "physicalExam": "Vital signs, general appearance and system examination findings…",
+        "results": "Results of requested investigations. If none were performed, say so.",
+        "synthesis": "Summarize key findings and the clinical problem, without stating a diagnosis yet."
+      }
+    },
     "startPrompt": "Start the interview by asking your first question.",
     "you": "You · doctor",
     "patient": "Patient",
@@ -89,13 +121,15 @@
     },
     "diagnosisDialog": {
       "title": "Your diagnosis",
-      "mainLabel": "Main diagnosis *",
+      "mainLabel": "Main diagnosis",
       "mainPlaceholder": "E.g. acute appendicitis",
       "differentialsLabel": "Differential diagnoses",
       "differentialsPlaceholder": "Cholecystitis, gastroenteritis...",
       "argumentsForLabel": "Clinical arguments in favor",
+      "argumentsRequired": "Please explain the findings that support your diagnosis.",
       "examsSupportingLabel": "Paraclinical arguments in favor",
       "managementLabel": "Management plan",
+      "managementRequired": "Please provide a management plan.",
       "mainRequired": "Main diagnosis is required",
       "submit": "Submit and get feedback"
     }

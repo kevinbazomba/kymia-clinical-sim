@@ -77,6 +77,7 @@ export type Database = {
         Row: {
           case_data: Json
           completed_at: string | null
+          clinical_note: Json | null
           course: string | null
           created_at: string
           cycle: string
@@ -100,6 +101,7 @@ export type Database = {
         Insert: {
           case_data?: Json
           completed_at?: string | null
+          clinical_note?: Json | null
           course?: string | null
           created_at?: string
           cycle?: string
@@ -123,6 +125,7 @@ export type Database = {
         Update: {
           case_data?: Json
           completed_at?: string | null
+          clinical_note?: Json | null
           course?: string | null
           created_at?: string
           cycle?: string

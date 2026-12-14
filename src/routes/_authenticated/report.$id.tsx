@@ -29,6 +29,7 @@ interface BeginnerSummary {
 interface ReportT {
   score: number;
   diagnostic_accuracy: number;
+  clinical_note_quality: number;
   interrogation_quality: number;
   exam_quality: number;
   exam_relevance: number;
@@ -74,6 +75,15 @@ function ReportPage() {
   const cd: any = data.case_data;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const diag: any = data.diagnosis;
+  const clinicalNote = data.clinical_note as {
+    chief_complaint?: string;
+    history_of_present_illness?: string;
+    medical_history_and_treatments?: string;
+    additional_history?: string;
+    physical_examination?: string;
+    investigation_results?: string;
+    clinical_synthesis?: string;
+  } | null;
   const spec = getSpecialty(data.specialty as string);
 
   if (!r) {
@@ -133,9 +143,10 @@ function ReportPage() {
         </div>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { l: "Diagnostic", v: r.diagnostic_accuracy },
+          { l: "Fiche clinique", v: r.clinical_note_quality ?? 0 },
           { l: "Interrogatoire", v: r.interrogation_quality },
           { l: "Examen clinique", v: r.exam_quality },
           { l: "Pertinence examens", v: r.exam_relevance },
@@ -152,6 +163,20 @@ function ReportPage() {
       {cd && (
         <Block icon={<BookOpen className="h-5 w-5" />} title="Cas clinique">
           {`Patient : ${cd?.patient?.name ?? ""} · ${cd?.patient?.sex ?? ""} ${cd?.patient?.age ?? ""} ans${cd?.patient?.profession ? " · " + cd.patient.profession : ""}\nMotif : ${cd?.chief_complaint ?? ""}\nDifficulté : ${cd?.difficulty ?? ""}`}
+        </Block>
+      )}
+
+      {clinicalNote && (
+        <Block icon={<BookOpen className="h-5 w-5" />} title="Fiche de consultation rédigée">
+          {[
+            ["Motif de consultation", clinicalNote.chief_complaint],
+            ["Histoire de la maladie actuelle", clinicalNote.history_of_present_illness],
+            ["Antécédents et traitements", clinicalNote.medical_history_and_treatments],
+            ["Complément d’anamnèse", clinicalNote.additional_history],
+            ["Examen clinique", clinicalNote.physical_examination],
+            ["Résultats des examens", clinicalNote.investigation_results],
+            ["Synthèse clinique", clinicalNote.clinical_synthesis],
+          ].map(([label, value]) => `${label}\n${value ?? "—"}`).join("\n\n")}
         </Block>
       )}
 

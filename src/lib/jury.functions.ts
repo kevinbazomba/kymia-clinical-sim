@@ -430,8 +430,9 @@ COPIE FINALE DU CANDIDAT :
 - Suivi : ${diagnosis.followup ?? ""}
 - Justification du raisonnement : ${reasoning}
 
-Note chaque critère /100 puis calcule une note pondérée globale. Barème :
-- Diagnostic faux + démarche pauvre : 0-20
+Note chaque critère /100 puis calcule une note pondérée globale. Barème strict :
+- Diagnostic principal faux, non reconnu ou cliniquement bancal (critère diagnostic_principal < 50) : note globale plafonnée à 5/100, même si les autres rubriques sont bien remplies.
+- Diagnostic faux + démarche pauvre : 0-5
 - Famille correcte mais démarche superficielle : 25-45
 - Diagnostic juste mais démarche incomplète : 50-70
 - Diagnostic juste + démarche solide : 75-85
@@ -476,7 +477,26 @@ Réponds STRICTEMENT en JSON :
   const { text } = await generateText({ model, prompt, temperature: 0.2 });
   const raw = text.trim();
   const s = raw.indexOf("{"); const e = raw.lastIndexOf("}");
-  return JSON.parse(raw.slice(s, e + 1));
+  const report = JSON.parse(raw.slice(s, e + 1)) as {
+    score?: number;
+    reasoning_score?: number;
+    copy_quality_score?: number;
+    investigation_score?: number;
+    criteria?: {
+      [key: string]: number | undefined;
+      diagnostic_principal?: number;
+      qualite_raisonnement?: number;
+      pertinence_examens?: number;
+    };
+  };
+  const diagnosisScore = Number(report.criteria?.diagnostic_principal);
+  const totalScore = Number(report.score);
+  // Enforce the diagnostic gate in code too: an inconsistent AI score cannot
+  // award more than five points when the principal diagnosis is weak or absent.
+  if (!Number.isFinite(diagnosisScore) || diagnosisScore < 50) {
+    report.score = Number.isFinite(totalScore) ? Math.min(Math.max(totalScore, 0), 5) : 0;
+  }
+  return report;
 }
 
 export const finalizeMyJury = createServerFn({ method: "POST" })
