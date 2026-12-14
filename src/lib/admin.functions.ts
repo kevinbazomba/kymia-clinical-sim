@@ -42,10 +42,9 @@ export const adminListUsers = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await ensureAdmin(context);
-    // Use the service role for this admin-only listing so it remains independent of
-    // authenticated-client RLS/function grants. Authorization is checked above.
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin.rpc("admin_list_users" as never, {
+    // This SECURITY DEFINER RPC checks auth.uid() internally, so call it with the
+    // authenticated user's client after the explicit admin check above.
+    const { data: rows, error } = await context.supabase.rpc("admin_list_users" as never, {
       _search: data.search || null,
       _limit: 200,
     } as never);
