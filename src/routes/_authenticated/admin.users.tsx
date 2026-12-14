@@ -35,6 +35,7 @@ import {
   ShieldCheck,
   CalendarPlus,
   History,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -100,7 +101,7 @@ function AdminUsers() {
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<string[]>([]);
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, error, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["admin-users", applied],
     queryFn: () => list({ data: { search: applied } }),
   });
@@ -252,6 +253,12 @@ function AdminUsers() {
           />
         </div>
       </section>
+
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-200">
+          Impossible de charger les utilisateurs : {error instanceof Error ? error.message : "erreur inconnue"}
+        </p>
+      )}
 
       <div className="overflow-x-auto rounded-2xl border border-white/[0.07] bg-slate-900/65 shadow-xl shadow-black/15">
         <table className="w-full min-w-[900px] text-sm">

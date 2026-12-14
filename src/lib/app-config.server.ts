@@ -52,7 +52,8 @@ export function getAiConfig() {
 
 export function getAppLimits() {
   return {
-    freeTrialLimit: positiveInteger("FREE_TRIAL_LIMIT", 2),
+    // The initial free trial is a product rule: new accounts get exactly two consultations.
+    freeTrialLimit: 2,
   };
 }
 

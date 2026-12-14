@@ -42,7 +42,10 @@ export const adminListUsers = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await ensureAdmin(context);
-    const { data: rows, error } = await context.supabase.rpc("admin_list_users" as never, {
+    // Use the service role for this admin-only listing so it remains independent of
+    // authenticated-client RLS/function grants. Authorization is checked above.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin.rpc("admin_list_users" as never, {
       _search: data.search || null,
       _limit: 200,
     } as never);
