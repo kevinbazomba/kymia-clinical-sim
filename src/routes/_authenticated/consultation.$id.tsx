@@ -3,9 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getConsultation, sendPatientMessage, requestExam,
-  pauseConsultation, submitDiagnosis, saveClinicalNote, askMentor,
+  pauseConsultation, submitDiagnosis, askMentor,
 } from "@/lib/consultation.functions";
-import type { ClinicalNote } from "@/lib/consultation.functions";
 import { EXAM_CATEGORIES, getSpecialty, specialtyLabel, examPresetLabel } from "@/lib/specialties";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,8 +15,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Send, Loader2, FlaskConical, ScanLine, Pause,
-  User as UserIcon, Stethoscope, GraduationCap, Sparkles, AlertTriangle, FileText, Check,
+  Send, Loader2, FlaskConical, ScanLine, Activity as ActivityIcon, Pause,
+  User as UserIcon, Stethoscope, GraduationCap, Sparkles, AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ExamResultsPanel } from "@/components/ExamResultsPanel";
@@ -33,8 +32,6 @@ export const Route = createFileRoute("/_authenticated/consultation/$id")({
 });
 
 interface MsgT { role: "user" | "assistant"; content: string; ts: number; }
-type DiagT = { main: string; differentials: string; arguments_for: string; exams_supporting: string; management: string };
-type SubmissionT = { diagnosis: DiagT };
 
 const CORRECTION_LOADING_MESSAGES = [
   "Analyse de votre consultation…",
@@ -56,7 +53,6 @@ function ConsultationPage() {
   const reqExam = useServerFn(requestExam);
   const pause = useServerFn(pauseConsultation);
   const submit = useServerFn(submitDiagnosis);
-  const saveNote = useServerFn(saveClinicalNote);
 
   const { data, isLoading } = useQuery({
     queryKey: ["consultation", id],
@@ -65,7 +61,7 @@ function ConsultationPage() {
 
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [submittedDiagnosis, setSubmittedDiagnosis] = useState<SubmissionT | null>(null);
+  const [submittedDiagnosis, setSubmittedDiagnosis] = useState<DiagT | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [correctionReady, setCorrectionReady] = useState(false);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
@@ -95,8 +91,9 @@ function ConsultationPage() {
     onError: (e) => toast.error(e instanceof Error ? e.message : t("consultation.errors.generic")),
   });
 
+  type DiagT = { main: string; differentials: string; arguments_for: string; exams_supporting: string; management: string };
   const submitMut = useMutation({
-    mutationFn: async (answers: SubmissionT) => submit({ data: { id, ...answers } }),
+    mutationFn: async (diag: DiagT) => submit({ data: { id, diagnosis: diag } }),
     onSuccess: (result) => {
       playNotificationSound(result.report.score >= 70 ? "success" : "encouragement");
       setCorrectionReady(true);
@@ -114,11 +111,11 @@ function ConsultationPage() {
     return () => window.clearInterval(interval);
   }, [submitMut.isPending]);
 
-  function startSubmission(answers: SubmissionT) {
+  function startSubmission(diagnosis: DiagT) {
     if (submitMut.isPending || correctionReady) return;
-    setSubmittedDiagnosis(answers);
+    setSubmittedDiagnosis(diagnosis);
     setSubmissionError(null);
-    submitMut.mutate(answers);
+    submitMut.mutate(diagnosis);
   }
 
   async function handleSend(e: React.FormEvent) {
@@ -181,18 +178,7 @@ function ConsultationPage() {
                 <Pause className="mr-1 h-4 w-4" /> {t("consultation.page.pause")}
               </Button>
             )}
-            <DiagnosisDialog
-              disabled={isCompleted || submitMut.isPending}
-              initialNote={(data.clinical_note as ClinicalNote | null) ?? null}
-              initialComplaint={caseData?.chief_complaint ?? ""}
-              initialExamSummary={Object.values(exams).flat().map((exam) => `${exam.name} : ${exam.result}`).join("\n")}
-              onSaveNote={async (clinical_note) => {
-                await saveNote({ data: { id, clinical_note } });
-                await qc.invalidateQueries({ queryKey: ["consultation", id] });
-              }}
-              onSubmit={(diagnosis) => startSubmission({ diagnosis })}
-              loading={submitMut.isPending}
-            />
+            <DiagnosisDialog disabled={isCompleted || submitMut.isPending} onSubmit={startSubmission} loading={submitMut.isPending} />
           </div>
         </header>
 
@@ -463,178 +449,72 @@ function CustomExamSearch({ disabled, onSubmit }: { disabled: boolean; onSubmit:
 }
 
 function DiagnosisDialog({
-  disabled, initialNote, initialComplaint, initialExamSummary, onSaveNote, onSubmit, loading,
+  disabled, onSubmit, loading,
 }: {
   disabled: boolean;
-  initialNote: ClinicalNote | null;
-  initialComplaint: string;
-  initialExamSummary: string;
-  onSaveNote: (note: ClinicalNote) => Promise<void>;
-  onSubmit: (diagnosis: { main: string; differentials: string; arguments_for: string; exams_supporting: string; management: string }) => void;
+  onSubmit: (d: { main: string; differentials: string; arguments_for: string; exams_supporting: string; management: string }) => void;
   loading: boolean;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<"note" | "diagnosis">("note");
-  const [saving, setSaving] = useState(false);
-  const [note, setNote] = useState<ClinicalNote>(() => initialNote ?? {
-    chief_complaint: initialComplaint,
-    history_of_present_illness: "",
-    medical_history_and_treatments: "",
-    additional_history: "",
-    physical_examination: "",
-    investigation_results: "",
-    clinical_synthesis: "",
-  });
   const [form, setForm] = useState({
     main: "", differentials: "", arguments_for: "", exams_supporting: "", management: "",
   });
 
-  const noteFields: { key: keyof ClinicalNote; label: string; placeholder: string }[] = [
-    { key: "chief_complaint", label: t("consultation.page.clinicalNote.fields.chiefComplaint"), placeholder: t("consultation.page.clinicalNote.placeholders.chiefComplaint") },
-    { key: "history_of_present_illness", label: t("consultation.page.clinicalNote.fields.history"), placeholder: t("consultation.page.clinicalNote.placeholders.history") },
-    { key: "medical_history_and_treatments", label: t("consultation.page.clinicalNote.fields.historyAndTreatments"), placeholder: t("consultation.page.clinicalNote.placeholders.historyAndTreatments") },
-    { key: "additional_history", label: t("consultation.page.clinicalNote.fields.additionalHistory"), placeholder: t("consultation.page.clinicalNote.placeholders.additionalHistory") },
-    { key: "physical_examination", label: t("consultation.page.clinicalNote.fields.physicalExam"), placeholder: t("consultation.page.clinicalNote.placeholders.physicalExam") },
-    { key: "investigation_results", label: t("consultation.page.clinicalNote.fields.results"), placeholder: t("consultation.page.clinicalNote.placeholders.results") },
-    { key: "clinical_synthesis", label: t("consultation.page.clinicalNote.fields.synthesis"), placeholder: t("consultation.page.clinicalNote.placeholders.synthesis") },
-  ];
-  const diagnosisFields = [
+  const fields = [
     { k: "main", label: t("consultation.page.diagnosisDialog.mainLabel"), placeholder: t("consultation.page.diagnosisDialog.mainPlaceholder") },
     { k: "differentials", label: t("consultation.page.diagnosisDialog.differentialsLabel"), placeholder: t("consultation.page.diagnosisDialog.differentialsPlaceholder") },
     { k: "arguments_for", label: t("consultation.page.diagnosisDialog.argumentsForLabel") },
     { k: "exams_supporting", label: t("consultation.page.diagnosisDialog.examsSupportingLabel") },
     { k: "management", label: t("consultation.page.diagnosisDialog.managementLabel") },
   ];
-  const missingCount = noteFields.filter(({ key }) => note[key].trim().length < 2).length;
 
   return (
-    <Dialog open={open} onOpenChange={(next) => {
-      setOpen(next);
-      if (!next) setStep("note");
-      if (next) setNote((current) => ({
-        ...current,
-        chief_complaint: current.chief_complaint || initialComplaint,
-        investigation_results: current.investigation_results.trim() || initialExamSummary,
-      }));
-    }}>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm" disabled={disabled}>
-          <FileText className="mr-1 h-4 w-4" />{t("consultation.page.clinicalNote.openButton")}
+          <ActivityIcon className="mr-1 h-4 w-4" />{t("consultation.page.diagnoseButton")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <div className="mb-2 flex items-center gap-2 text-xs font-medium">
-            <span className={`rounded-full px-3 py-1 ${step === "note" ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}>
-              {t("consultation.page.clinicalNote.stepNote")}
-            </span>
-            <span className="h-px flex-1 bg-border" />
-            <span className={`rounded-full px-3 py-1 ${step === "diagnosis" ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}>
-              {t("consultation.page.clinicalNote.stepDiagnosis")}
-            </span>
-          </div>
-          <DialogTitle className="font-serif text-2xl">
-            {step === "note" ? t("consultation.page.clinicalNote.title") : t("consultation.page.diagnosisDialog.title")}
-          </DialogTitle>
-          <p className="text-sm text-muted-foreground">
-            {step === "note" ? t("consultation.page.clinicalNote.description") : t("consultation.page.clinicalNote.diagnosisDescription")}
-          </p>
+          <DialogTitle className="font-serif text-2xl">{t("consultation.page.diagnosisDialog.title")}</DialogTitle>
         </DialogHeader>
-        {step === "note" ? (
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              {noteFields.map(({ key, label, placeholder }, index) => (
-                <div key={key} className={index === 6 ? "sm:col-span-2" : ""}>
-                  <Label htmlFor={`clinical-note-${key}`} className="text-sm font-semibold">{label} <span className="text-destructive">*</span></Label>
-                  <Textarea
-                    id={`clinical-note-${key}`}
-                    value={note[key]}
-                    onChange={(event) => setNote((current) => ({ ...current, [key]: event.target.value }))}
-                    placeholder={placeholder}
-                    className="mt-1.5 min-h-24 resize-y"
-                    rows={index === 6 ? 4 : 3}
-                  />
-                  {note[key].trim().length < 2 && <p className="mt-1 text-xs text-muted-foreground">{t("consultation.page.clinicalNote.requiredHint")}</p>}
-                </div>
-              ))}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!form.main.trim()) return toast.error(t("consultation.page.diagnosisDialog.mainRequired"));
+            onSubmit(form);
+            setOpen(false);
+          }}
+          className="space-y-4"
+        >
+          {fields.map((f) => (
+            <div key={f.k}>
+              <Label>{f.label}</Label>
+              {f.k === "main" ? (
+                <Input
+                  value={form[f.k as keyof typeof form]}
+                  onChange={(e) => setForm((s) => ({ ...s, [f.k]: e.target.value }))}
+                  placeholder={f.placeholder}
+                  className="mt-1"
+                />
+              ) : (
+                <Textarea
+                  value={form[f.k as keyof typeof form]}
+                  onChange={(e) => setForm((s) => ({ ...s, [f.k]: e.target.value }))}
+                  placeholder={f.placeholder}
+                  className="mt-1"
+                  rows={3}
+                />
+              )}
             </div>
-            <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-muted-foreground">
-                {missingCount === 0 ? t("consultation.page.clinicalNote.allComplete") : t("consultation.page.clinicalNote.remaining", { count: missingCount })}
-              </p>
-              <Button
-                className="sm:min-w-56"
-                disabled={missingCount > 0 || saving || loading}
-                onClick={async () => {
-                  setSaving(true);
-                  try {
-                    await onSaveNote(note);
-                    setStep("diagnosis");
-                  } catch (error) {
-                    toast.error(error instanceof Error ? error.message : t("consultation.errors.generic"));
-                  } finally {
-                    setSaving(false);
-                  }
-                }}
-              >
-                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
-                {t("consultation.page.clinicalNote.continueToDiagnosis")}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!form.main.trim()) return toast.error(t("consultation.page.diagnosisDialog.mainRequired"));
-              if (!form.arguments_for.trim()) return toast.error(t("consultation.page.diagnosisDialog.argumentsRequired"));
-              if (!form.management.trim()) return toast.error(t("consultation.page.diagnosisDialog.managementRequired"));
-              onSubmit(form);
-              setOpen(false);
-            }}
-            className="space-y-4"
-          >
-            <div className="rounded-xl border bg-secondary/40 p-3 text-sm">
-              <p className="font-semibold">{t("consultation.page.clinicalNote.noteValidated")}</p>
-              <p className="mt-1 line-clamp-2 text-muted-foreground">{note.clinical_synthesis}</p>
-            </div>
-            {diagnosisFields.map((field) => (
-              <div key={field.k}>
-                <Label htmlFor={`diagnosis-${field.k}`}>
-                  {field.label}{["main", "arguments_for", "management"].includes(field.k) && <span className="ml-1 text-destructive">*</span>}
-                </Label>
-                {field.k === "main" ? (
-                  <Input
-                    id={`diagnosis-${field.k}`}
-                    value={form[field.k as keyof typeof form]}
-                    onChange={(event) => setForm((current) => ({ ...current, [field.k]: event.target.value }))}
-                    placeholder={field.placeholder}
-                    className="mt-1"
-                  />
-                ) : (
-                  <Textarea
-                    id={`diagnosis-${field.k}`}
-                    value={form[field.k as keyof typeof form]}
-                    onChange={(event) => setForm((current) => ({ ...current, [field.k]: event.target.value }))}
-                    placeholder={field.placeholder}
-                    className="mt-1"
-                    rows={3}
-                  />
-                )}
-              </div>
-            ))}
-            <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-between">
-              <Button type="button" variant="outline" disabled={loading} onClick={() => setStep("note")}>
-                {t("consultation.page.clinicalNote.backToNote")}
-              </Button>
-              <Button type="submit" disabled={loading}>
-                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {t("consultation.page.diagnosisDialog.submit")}
-              </Button>
-            </div>
-          </form>
-        )}
+          ))}
+          <Button type="submit" disabled={loading} className="w-full">
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {t("consultation.page.diagnosisDialog.submit")}
+          </Button>
+        </form>
       </DialogContent>
     </Dialog>
   );

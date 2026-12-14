@@ -29,19 +29,9 @@ export interface Diagnosis {
   main: string; differentials: string; arguments_for: string;
   exams_supporting: string; management: string;
 }
-export interface ClinicalNote {
-  chief_complaint: string;
-  history_of_present_illness: string;
-  medical_history_and_treatments: string;
-  additional_history: string;
-  physical_examination: string;
-  investigation_results: string;
-  clinical_synthesis: string;
-}
 export interface Report {
   score: number;
   diagnostic_accuracy: number;
-  clinical_note_quality: number;
   interrogation_quality: number;
   exam_quality: number;
   exam_relevance: number;
@@ -58,24 +48,6 @@ export interface Report {
   reference_course?: string | null;
   signed_by?: string;
 }
-
-const clinicalNoteSchema = z.object({
-  chief_complaint: z.string().trim().min(2).max(2000),
-  history_of_present_illness: z.string().trim().min(2).max(5000),
-  medical_history_and_treatments: z.string().trim().min(2).max(4000),
-  additional_history: z.string().trim().min(2).max(4000),
-  physical_examination: z.string().trim().min(2).max(5000),
-  investigation_results: z.string().trim().min(2).max(5000),
-  clinical_synthesis: z.string().trim().min(2).max(4000),
-});
-
-const diagnosisSchema = z.object({
-  main: z.string().trim().min(2).max(500),
-  differentials: z.string().max(2000),
-  arguments_for: z.string().trim().min(2).max(3000),
-  exams_supporting: z.string().max(2000),
-  management: z.string().trim().min(2).max(3000),
-});
 
 // ---------- Helpers ----------
 function getGateway() {
@@ -146,7 +118,6 @@ function enforceInterviewScoring(report: Report, questionCount: number): Report 
     return Number.isFinite(score) ? Math.max(0, Math.min(100, score)) : 0;
   };
   report.diagnostic_accuracy = boundedScore(report.diagnostic_accuracy);
-  report.clinical_note_quality = boundedScore(report.clinical_note_quality);
   report.interrogation_quality = boundedScore(report.interrogation_quality);
   report.exam_quality = boundedScore(report.exam_quality);
   report.exam_relevance = boundedScore(report.exam_relevance);
@@ -622,38 +593,23 @@ export const resumeConsultation = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// Save the completed clinical note before the learner moves to diagnosis.
-export const saveClinicalNote = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({
-    id: z.string().uuid(),
-    clinical_note: clinicalNoteSchema,
-  }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { data: row, error: readError } = await context.supabase.from("consultations")
-      .select("user_id, status").eq("id", data.id).single();
-    if (readError || !row) throw new Error("Consultation introuvable");
-    if (row.user_id !== context.userId) throw new Error("Accès refusé");
-    if (row.status === "completed") throw new Error("Cette consultation est déjà terminée");
-
-    const { error } = await context.supabase.from("consultations")
-      .update({ clinical_note: data.clinical_note as never })
-      .eq("id", data.id).eq("user_id", context.userId);
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
-
 // ---------- Submit diagnosis + STRICT report ----------
 export const submitDiagnosis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({
       id: z.string().uuid(),
-      diagnosis: diagnosisSchema,
+      diagnosis: z.object({
+        main: z.string().min(2).max(500),
+        differentials: z.string().max(2000),
+        arguments_for: z.string().max(2000),
+        exams_supporting: z.string().max(2000),
+        management: z.string().max(3000),
+      }),
     }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
-      .from("consultations").select("case_data, messages, exams, clinical_note, user_id, specialty, cycle, language, status, report").eq("id", data.id).single();
+      .from("consultations").select("case_data, messages, exams, user_id, specialty, cycle, language, status, report").eq("id", data.id).single();
     if (error || !row) throw new Error("Consultation introuvable");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if ((row as any).user_id !== context.userId) throw new Error("AccÃ¨s refusÃ©");
@@ -665,9 +621,6 @@ export const submitDiagnosis = createServerFn({ method: "POST" })
     if ((row as any).status === "completed" && (row as any).report) {
       return { report: row.report as unknown as Report, cycle };
     }
-    const savedNote = clinicalNoteSchema.safeParse(row.clinical_note);
-    if (!savedNote.success) throw new Error("Veuillez d'abord compléter et enregistrer la fiche de consultation");
-    const clinicalNote = savedNote.data;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const lang: AiLang = normalizeLang((row as any).language);
 
@@ -697,17 +650,6 @@ QUESTIONS RÃ‰ELLEMENT POSÃ‰ES PAR LE MÃ‰DECIN : ${countDoctorQuestions(
 EXAMENS DEMANDÃ‰S :
 ${examsList || "(aucun)"}
 
-FICHE DE CONSULTATION RÃ‰DIGÃ‰E PAR L'APPRENANT :
-- Motif : ${clinicalNote.chief_complaint}
-- Histoire de la maladie actuelle : ${clinicalNote.history_of_present_illness}
-- AntÃ©cÃ©dents et traitements : ${clinicalNote.medical_history_and_treatments}
-- ComplÃ©ment d'anamnÃ¨se : ${clinicalNote.additional_history}
-- Examen clinique : ${clinicalNote.physical_examination}
-- RÃ©sultats des examens : ${clinicalNote.investigation_results}
-- SynthÃ¨se clinique : ${clinicalNote.clinical_synthesis}
-
-Ã‰VALUE AUSSI LA QUALITÃ‰ DE LA RÃ‰DACTION CLINIQUE : structure, pertinence, cohÃ©rence avec les propos rÃ©ellement recueillis, prÃ©cision de l'examen et qualitÃ© de la synthÃ¨se. Ne valide ni ne rÃ©compense aucun fait inventÃ© ou non recherchÃ©. La fiche doit distinguer les faits, les rÃ©sultats et l'interprÃ©tation.
-
 DIAGNOSTIC POSÃ‰ :
 - Principal : ${data.diagnosis.main}
 - DiffÃ©rentiels : ${data.diagnosis.differentials}
@@ -716,7 +658,6 @@ DIAGNOSTIC POSÃ‰ :
 - Prise en charge : ${data.diagnosis.management}
 
 BARÃˆME STRICT (Ã  respecter absolument) :
-- La note globale doit reflÃ©ter rÃ©ellement le travail Ã©crit : diagnostic principal 30 %, qualitÃ© de la fiche clinique 25 %, interrogatoire 15 %, pertinence des examens 15 %, raisonnement et prise en charge 15 %.
 - Diagnostic principal faux ou hors sujet : diagnostic_accuracy < 30 et score global égal à 0/100. Aucun point de consolation pour des champs remplis sans raisonnement pertinent.
 - Si aucune question n'a été posée au patient, la sous-note d'interrogatoire doit être exactement 0/100 et le score global ne peut dépasser 10/100.
 - Une ou deux questions seulement ne constituent pas un interrogatoire : plafonne sÃ©vÃ¨rement la sous-note et le score global.
@@ -735,7 +676,6 @@ RÃ©ponds STRICTEMENT en JSON valide :
 {
   "score": <0-100>,
   "diagnostic_accuracy": <0-100>,
-  "clinical_note_quality": <0-100>,
   "interrogation_quality": <0-100>,
   "exam_quality": <0-100>,
   "exam_relevance": <0-100>,

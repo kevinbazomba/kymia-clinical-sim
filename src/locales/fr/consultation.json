@@ -59,38 +59,6 @@
     "pause": "Pause",
     "paused": "Mis en pause",
     "diagnoseButton": "Poser le diagnostic",
-    "clinicalNote": {
-      "openButton": "Rédiger la consultation",
-      "stepNote": "1. Fiche du malade",
-      "stepDiagnosis": "2. Diagnostic",
-      "title": "Fiche de consultation",
-      "description": "Rédigez votre dossier à partir des informations recueillies. Chaque rubrique doit être renseignée avant de poursuivre.",
-      "diagnosisDescription": "À partir de la fiche validée, posez votre diagnostic et proposez votre prise en charge.",
-      "requiredHint": "Rubrique obligatoire. Si l'information est absente, précisez « non recherché » ou « non renseigné ».",
-      "allComplete": "Fiche complète. Vous pouvez passer au diagnostic.",
-      "remaining": "Encore {count} rubrique(s) à renseigner",
-      "continueToDiagnosis": "Enregistrer et continuer",
-      "backToNote": "Modifier la fiche",
-      "noteValidated": "Fiche enregistrée",
-      "fields": {
-        "chiefComplaint": "Motif de consultation",
-        "history": "Histoire de la maladie actuelle",
-        "historyAndTreatments": "Antécédents et traitements",
-        "additionalHistory": "Complément d’anamnèse",
-        "physicalExam": "Examen clinique",
-        "results": "Résultats des examens",
-        "synthesis": "Synthèse clinique"
-      },
-      "placeholders": {
-        "chiefComplaint": "Ex. : douleur abdominale évoluant depuis 24 heures…",
-        "history": "Début, évolution, localisation, intensité, facteurs aggravants ou calmants, signes associés…",
-        "historyAndTreatments": "Antécédents médicaux et chirurgicaux, allergies, traitements en cours…",
-        "additionalHistory": "Habitudes, contexte familial ou social, autres symptômes pertinents…",
-        "physicalExam": "Constantes, état général et résultats de l’examen par appareil…",
-        "results": "Résultats des examens demandés. Si aucun examen n’a été fait, indiquez-le.",
-        "synthesis": "Résumez les éléments clés et le problème clinique, sans encore conclure sur le diagnostic."
-      }
-    },
     "startPrompt": "Démarrez l'interrogatoire en posant votre première question.",
     "you": "Vous · médecin",
     "patient": "Patient",
@@ -121,15 +89,13 @@
     },
     "diagnosisDialog": {
       "title": "Votre diagnostic",
-      "mainLabel": "Diagnostic principal",
+      "mainLabel": "Diagnostic principal *",
       "mainPlaceholder": "Ex : appendicite aiguë",
       "differentialsLabel": "Diagnostics différentiels",
       "differentialsPlaceholder": "Cholécystite, GEA...",
       "argumentsForLabel": "Arguments cliniques en faveur",
-      "argumentsRequired": "Veuillez préciser les arguments qui soutiennent votre diagnostic.",
       "examsSupportingLabel": "Arguments paracliniques en faveur",
       "managementLabel": "Conduite à tenir & prise en charge",
-      "managementRequired": "Veuillez proposer une conduite à tenir.",
       "mainRequired": "Diagnostic principal requis",
       "submit": "Soumettre et obtenir la correction"
     }
