@@ -135,8 +135,8 @@ function enforceInterviewScoring(report: Report, questionCount: number): Report 
   report.score = Math.min(boundedScore(report.score), diagnosticCeiling, interviewGlobalCeiling);
 
   if (questionCount === 0) {
-    const criticalGap = "Vous n'avez posÃ© aucune question au patient. Votre diagnostic repose donc sur une supposition, sans interrogatoire clinique.";
-    const firstQuestions = "Vous auriez dÃ» commencer par prÃ©ciser le motif, son dÃ©but, son Ã©volution et les signes associÃ©s.";
+    const criticalGap = "Vous n'avez posé aucune question au patient. Votre diagnostic repose donc sur une supposition, sans interrogatoire clinique.";
+    const firstQuestions = "Vous auriez dû commencer par préciser le motif, son début, son évolution et les signes associés.";
     report.strengths = (report.strengths ?? []).filter((item) => !/(question|interrog|anamn|patient|symptom)/i.test(item));
     report.weaknesses = report.weaknesses?.includes(criticalGap) ? report.weaknesses : [criticalGap, ...(report.weaknesses ?? [])];
     if (!report.missed_questions?.includes(criticalGap) || !report.missed_questions?.includes(firstQuestions)) {
@@ -144,7 +144,7 @@ function enforceInterviewScoring(report: Report, questionCount: number): Report 
     }
     if (!report.full_explanation?.includes(criticalGap)) report.full_explanation = `${criticalGap}\n\n${report.full_explanation ?? ""}`;
     if (!report.advice?.startsWith("Avant tout diagnostic,")) {
-      report.advice = `Avant tout diagnostic, interrogez le patient de faÃ§on structurÃ©e : motif et chronologie, symptÃ´mes associÃ©s, antÃ©cÃ©dents, traitements et signes de gravitÃ©. ${report.advice ?? ""}`;
+      report.advice = `Avant tout diagnostic, interrogez le patient de faÃ§on structurÃ©e : motif et chronologie, symptÃ´mes associés, antÃ©cÃ©dents, traitements et signes de gravitÃ©. ${report.advice ?? ""}`;
     }
   }
 
@@ -170,10 +170,6 @@ function normalizeCaseData(caseData: CaseData): CaseData {
 // Trial + Subscription gate â€” centralized in @/lib/access.functions.
 import { assertCanConsult, FREE_TRIAL_LIMIT as ACCESS_FREE_TRIAL_LIMIT } from "@/lib/access.functions";
 export const FREE_TRIAL_LIMIT = ACCESS_FREE_TRIAL_LIMIT;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function assertCanCreateConsultation(context: any) {
-  await assertCanConsult(context, { incrementTrial: true });
-}
 
 
 // ---------- Create consultation ----------
@@ -188,7 +184,7 @@ export const createConsultation = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const [, lang] = await Promise.all([
-      assertCanCreateConsultation(context),
+      assertCanConsult(context),
       fetchUserLang(context.supabase, context.userId),
     ]);
     const gateway = getGateway();
@@ -230,7 +226,7 @@ ${plan.avoid.length ? plan.avoid.map((a: string) => `- ${a}`).join("\n") : "- (a
 ${plan.nearMiss ? "\nCe cas est volontairement proche sÃ©miologiquement du prÃ©cÃ©dent MAIS d'une autre pathologie : le motif peut ressembler, le diagnostic doit Ãªtre clairement diffÃ©rent (objectif : entraÃ®ner au diagnostic diffÃ©rentiel)." : ""}
 ${extraConstraint}
 
-GÃ©nÃ¨re UN cas clinique rÃ©aliste, cohÃ©rent et original sous forme de notes cliniques concises : chronologie de la maladie, facteurs de risque, antÃ©cÃ©dents, signes cliniques, gravitÃ©, Ã©volution, examens et diffÃ©rentiels pertinents pour CE patient. Conserve les Ã©lÃ©ments discriminants et les signes de gravitÃ©, sans rÃ©pÃ©titions ni longs paragraphes. Le patient ouvre par UNE SEULE PHRASE naturelle (motif, sans jamais nommer le diagnostic).
+GÃ©nÃ¨re UN cas clinique rÃ©aliste, cohÃ©rent et original sous forme de notes cliniques concises : chronologie de la maladie, facteurs de risque, antÃ©cÃ©dents, signes cliniques, gravitÃ©, évolution, examens et diffÃ©rentiels pertinents pour CE patient. Conserve les Ã©lÃ©ments discriminants et les signes de gravitÃ©, sans rÃ©pÃ©titions ni longs paragraphes. Le patient ouvre par UNE SEULE PHRASE naturelle (motif, sans jamais nommer le diagnostic).
 
 RÃ©ponds STRICTEMENT en JSON valide selon ce schÃ©ma :
 {
@@ -304,6 +300,15 @@ RÃ©ponds STRICTEMENT en JSON valide selon ce schÃ©ma :
 
     if (error || !row) throw new Error(error?.message ?? "CrÃ©ation impossible");
 
+    // Count only a successfully created case. The database function locks and
+    // increments the profile atomically, so concurrent requests cannot exceed 2.
+    try {
+      await assertCanConsult(context, { incrementTrial: true });
+    } catch (quotaError) {
+      await context.supabase.from("consultations").delete().eq("id", row.id).eq("user_id", context.userId);
+      throw quotaError;
+    }
+
     // MÃ©moire de diversitÃ© (best-effort : ne bloque jamais la consultation)
     try {
       await context.supabase.from("case_registry").insert({
@@ -370,7 +375,7 @@ CONTEXTE CACHÃ‰ (Ã  NE PAS rÃ©vÃ©ler Ã  l'Ã©tudiant) :
 - Examens utiles : ${listToText(cd.expected_exams)}
 
 INTERROGATOIRE ACTUEL :
-${transcript || "(aucune question posÃ©e)"}
+${transcript || "(aucune question posée)"}
 
 EXAMENS DÃ‰JÃ€ DEMANDÃ‰S :
 ${examsList || "(aucun)"}
@@ -478,7 +483,7 @@ Signes cliniques : ${listToText(cd.key_findings)}
 
 RÃˆGLES :
 - Parle comme un vrai patient, franÃ§ais naturel, parfois imprÃ©cis.
-- RÃ©ponds UNIQUEMENT aux questions posÃ©es, briÃ¨vement (1-4 phrases).
+- RÃ©ponds UNIQUEMENT aux questions posées, briÃ¨vement (1-4 phrases).
 - Ne rÃ©vÃ¨le JAMAIS ton diagnostic, ne parles pas comme un mÃ©decin.
 - Sans bonne question, tu n'Ã©voques pas spontanÃ©ment un symptÃ´me important.
 - CohÃ©rence stricte avec la pathologie. Aucune contradiction.${langDirective(normalizeLang((row as { language?: string }).language))}`;
@@ -663,7 +668,7 @@ BARÃˆME STRICT (Ã  respecter absolument) :
 
 PÃ©nalise fermement : questions cruciales oubliÃ©es, examens inutiles, mauvais raisonnement, PEC incomplÃ¨te. Un utilisateur ne doit obtenir une note Ã©levÃ©e QUE si sa dÃ©marche est rÃ©ellement excellente.
 
-Parle directement Ã  l'apprenant en utilisant Â« vous Â». Explique ce qu'il a fait ou omis, pourquoi cela pose problÃ¨me dans ce cas prÃ©cis, et quelle dÃ©marche il aurait dÃ» suivre. Ã‰cris comme un professeur qui conduit un dÃ©briefing aprÃ¨s une vraie consultation, avec un ton direct, exigeant et pÃ©dagogique. Ne classe pas les erreurs avec des Ã©tiquettes. Ne crÃ©dite jamais une question, un examen clinique ou un signe que l'apprenant n'a pas recherchÃ©. N'invente aucun point fort : chaque compliment doit Ãªtre prouvÃ© par une action du transcript.
+Parle directement Ã  l'apprenant en utilisant Â« vous Â». Explique ce qu'il a fait ou omis, pourquoi cela pose problÃ¨me dans ce cas prÃ©cis, et quelle dÃ©marche il aurait dû suivre. Ã‰cris comme un professeur qui conduit un dÃ©briefing aprÃ¨s une vraie consultation, avec un ton direct, exigeant et pÃ©dagogique. Ne classe pas les erreurs avec des Ã©tiquettes. Ne crÃ©dite jamais une question, un examen clinique ou un signe que l'apprenant n'a pas recherchÃ©. N'invente aucun point fort : chaque compliment doit Ãªtre prouvÃ© par une action du transcript.
 
 Chaque sous-note (0-100) doit Ãªtre cohÃ©rente avec le score global et respecter le barÃ¨me ci-dessus.
 
@@ -677,7 +682,7 @@ RÃ©ponds STRICTEMENT en JSON valide :
   "reasoning_speed": <0-100>,
   "strengths": ["..."],
   "weaknesses": ["..."],
-  "missed_questions": ["questions importantes non posÃ©es"],
+  "missed_questions": ["questions importantes non posées"],
   "missed_exams": ["examens indispensables oubliÃ©s"],
   "unnecessary_exams": ["examens inutiles prescrits"],
   "expert_approach": "dÃ©marche d'expert Ã©tape par Ã©tape",

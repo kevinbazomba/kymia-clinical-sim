@@ -84,10 +84,9 @@ export async function assertCanConsult(context: any, opts?: { incrementTrial?: b
   const access = await computeAccess(context);
   if (access.can_consult) {
     if (access.status === "trial" && opts?.incrementTrial) {
-      await context.supabase.from("profiles")
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .update({ free_trial_used: access.free_trial_used + 1 } as any)
-        .eq("id", context.userId);
+      const { data: used, error } = await context.supabase.rpc("claim_free_trial_consultation" as never);
+      if (error) throw new Error(`Impossible de valider le quota de consultations : ${error.message}`);
+      if (!used) throw new Error("FREE_TRIAL_EXHAUSTED");
     }
     return access;
   }
